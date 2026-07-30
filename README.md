@@ -6,37 +6,45 @@ A production-ready Fastify API with TypeScript that performs CRUD operations on 
 
 - ✅ **Fastify 5.x** - Fast and low overhead web framework
 - ✅ **TypeScript** - Full type safety with strict mode
-- ✅ **AWS SDK v3** - Latest DynamoDB client with Document Client
-- ✅ **Zod** - Runtime schema validation
+- ✅ **AWS SDK v3** - DynamoDB Document Client
+- ✅ **Zod 4** - Runtime schema validation + env config
 - ✅ **ES Modules** - Modern JavaScript module system
-- ✅ **Biome** - Fast linting and formatting
-- ✅ **Middlewares** - Helmet (security), Compress (gzip), CORS
+- ✅ **Biome 2** - Fast linting and formatting
+- ✅ **Middlewares** - Helmet, Compress, CORS, rate limiting
+- ✅ **OpenAPI** - Swagger UI at `/docs`
 - ✅ **Plugin Architecture** - DynamoDB as a Fastify plugin
-- ✅ **Layered Architecture** - Routes → Services → Database
-- ✅ **Environment Configuration** - Support for local and remote DynamoDB
+- ✅ **Layered Architecture** - Routes → Services → Repository → DynamoDB
+- ✅ **Conditional writes** - Create conflicts (409), update/delete missing (404)
+- ✅ **Health / ready** - Liveness (`/health`) and DynamoDB readiness (`/ready`)
+- ✅ **Environment Configuration** - Validated env; IAM role-friendly AWS credentials
 - ✅ **Comprehensive Testing** - Vitest with 80% coverage thresholds
-- ✅ **AWS CDK Deployment** - ECS Fargate with auto-scaling
-- ✅ **Docker Support** - Multi-stage builds with Node.js 24
+- ✅ **AWS CDK Deployment** - ECS Fargate, DynamoDB table, optional HTTPS, alarms
+- ✅ **Docker Support** - Multi-stage builds with Node.js 24 + compose app service
 
 ## Project Structure
 
 ```
 fastify-ddb/
 ├── src/
+│   ├── config/
+│   │   └── env.ts                  # Validated environment config
 │   ├── db/
 │   │   └── dynamodb.client.ts      # DynamoDB client factory
 │   ├── plugins/
 │   │   └── dynamodb.plugin.ts      # Fastify DynamoDB plugin
+│   ├── repositories/
+│   │   └── skilift.repository.ts   # DynamoDB access layer
 │   ├── routes/
 │   │   └── skilift.routes.ts       # API route handlers
 │   ├── schemas/
 │   │   └── skilift.schemas.ts      # Zod validation schemas
 │   ├── services/
-│   │   └── skilift.service.ts      # Business logic & DynamoDB operations
+│   │   └── skilift.service.ts      # Business logic
 │   ├── types/
 │   │   └── skilift.types.ts        # TypeScript type definitions
 │   ├── utils/
-│   │   └── error-handler.ts        # Error handling utilities
+│   │   ├── error-handler.ts        # Error handling utilities
+│   │   └── pagination.ts           # Opaque nextToken helpers
 │   ├── server.ts                   # Fastify server setup
 │   └── index.ts                    # Application entry point
 ├── test/

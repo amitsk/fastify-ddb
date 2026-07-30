@@ -2,14 +2,16 @@ import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { createDynamoDBClient, getDynamoDBConfig } from "../db/dynamodb.client.js";
+import { SkiLiftService } from "../services/skilift.service.js";
 
 /**
- * Extend Fastify instance with DynamoDB client
+ * Extend Fastify instance with DynamoDB client and shared services
  */
 declare module "fastify" {
-    interface FastifyInstance {
-        dynamodb: DynamoDBDocumentClient;
-    }
+  interface FastifyInstance {
+    dynamodb: DynamoDBDocumentClient;
+    skiLiftService: SkiLiftService;
+  }
 }
 
 /**
@@ -17,26 +19,25 @@ declare module "fastify" {
  * Initializes and decorates the Fastify instance with a DynamoDB client
  */
 const dynamoDBPlugin: FastifyPluginAsync = async (fastify) => {
-    const config = getDynamoDBConfig();
+  const config = getDynamoDBConfig();
 
-    fastify.log.info(
-        `Initializing DynamoDB client in ${config.mode} mode (region: ${config.region})`
-    );
+  fastify.log.info(
+    `Initializing DynamoDB client in ${config.mode} mode (region: ${config.region})`
+  );
 
-    const dynamodbClient = createDynamoDBClient(config);
+  const dynamodbClient = createDynamoDBClient(config);
+  const skiLiftService = new SkiLiftService(dynamodbClient);
 
-    // Decorate Fastify instance with DynamoDB client
-    fastify.decorate("dynamodb", dynamodbClient);
+  fastify.decorate("dynamodb", dynamodbClient);
+  fastify.decorate("skiLiftService", skiLiftService);
 
-    // Cleanup on server close
-    fastify.addHook("onClose", async (instance) => {
-        instance.log.info("Closing DynamoDB client");
-        // DynamoDB client doesn't require explicit cleanup, but we log it
-    });
+  fastify.addHook("onClose", async (instance) => {
+    instance.log.info("Closing DynamoDB client");
+  });
 
-    fastify.log.info("DynamoDB client initialized successfully");
+  fastify.log.info("DynamoDB client initialized successfully");
 };
 
 export default fp(dynamoDBPlugin, {
-    name: "dynamodb-plugin",
+  name: "dynamodb-plugin",
 });
