@@ -1,11 +1,11 @@
 import dotenv from "dotenv";
-import { startServer } from "./server.js";
 
-// Load environment variables
+// Load env before any module that reads configuration
 dotenv.config();
 
-// Start the server
+const { startServer } = await import("./server.js");
+
 startServer().catch((error) => {
-    console.error("Failed to start server:", error);
-    process.exit(1);
+  console.error("Failed to start server:", error);
+  process.exit(1);
 });

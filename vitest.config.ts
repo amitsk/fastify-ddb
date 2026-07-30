@@ -7,6 +7,12 @@ export default defineConfig({
         environment: 'node',
         include: ['test/**/*.test.ts'],
         exclude: ['node_modules', 'dist', 'cdk'],
+        env: {
+            NODE_ENV: 'test',
+            LOG_LEVEL: 'silent',
+            DYNAMODB_MODE: 'local',
+            DYNAMODB_TABLE_NAME: 'SkiLifts',
+        },
         coverage: {
             provider: 'v8',
             reporter: ['text', 'json', 'html', 'lcov'],
