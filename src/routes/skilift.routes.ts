@@ -11,7 +11,6 @@ import {
   updateDynamicDataSchema,
   updateStaticDataSchema,
 } from "../schemas/skilift.schemas.js";
-import { SkiLiftService } from "../services/skilift.service.js";
 
 /**
  * Register SkiLift routes.
@@ -19,7 +18,7 @@ import { SkiLiftService } from "../services/skilift.service.js";
  * `/by-riders` and `/static` are not captured by `:metadata`.
  */
 export async function skiLiftRoutes(fastify: FastifyInstance) {
-  const service = new SkiLiftService(fastify.dynamodb);
+  const service = fastify.skiLiftService;
 
   // --- Creates (static paths) ---
 

@@ -76,8 +76,8 @@ export class SkiLiftRepository {
     limit: number,
     nextToken?: string
   ): Promise<PaginatedResponse<SkiLiftRecord>> {
+    const exclusiveStartKey = this.decodeToken(nextToken);
     try {
-      const exclusiveStartKey = decodeNextToken(nextToken);
       const result = await this.dynamodb.send(
         new QueryCommand({
           TableName: this.tableName,
@@ -157,8 +157,8 @@ export class SkiLiftRepository {
     nextToken?: string,
     exclusiveStartKey?: Record<string, unknown>
   ): Promise<PaginatedResponse<SkiLiftRecord>> {
+    const startKey = exclusiveStartKey ?? this.decodeToken(nextToken);
     try {
-      const startKey = exclusiveStartKey ?? decodeNextToken(nextToken);
       const result = await this.dynamodb.send(
         new ScanCommand({
           TableName: this.tableName,
@@ -181,6 +181,7 @@ export class SkiLiftRepository {
       nextToken?: string;
     }
   ): Promise<PaginatedResponse<SkiLiftRecord>> {
+    const exclusiveStartKey = this.decodeToken(options.nextToken);
     try {
       let keyConditionExpression = "Lift = :lift";
       const expressionAttributeValues: Record<string, unknown> = {
@@ -198,8 +199,6 @@ export class SkiLiftRepository {
         keyConditionExpression += " AND TotalUniqueLiftRiders <= :maxRiders";
         expressionAttributeValues[":maxRiders"] = options.maxRiders;
       }
-
-      const exclusiveStartKey = decodeNextToken(options.nextToken);
 
       const result = await this.dynamodb.send(
         new QueryCommand({
@@ -232,6 +231,18 @@ export class SkiLiftRepository {
     } catch (error) {
       mapAwsError(error, "DynamoDB readiness check failed");
     }
+  }
+
+  /** Decode a client token; a present-but-malformed token is a client error, not "start over". */
+  private decodeToken(token: string | undefined): Record<string, unknown> | undefined {
+    if (!token) {
+      return undefined;
+    }
+    const key = decodeNextToken(token);
+    if (!key) {
+      throw new ValidationError("Invalid nextToken");
+    }
+    return key;
   }
 
   private toPaginated(

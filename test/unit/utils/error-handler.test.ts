@@ -81,10 +81,10 @@ describe("Error Handlers", () => {
       expect(body.error.details).not.toBeInstanceOf(ZodError);
     });
 
-    it("does not leak stacks for generic errors", () => {
+    it("masks message and stack for generic errors", () => {
       const err = new Error("boom");
       const body = formatErrorResponse(err);
-      expect(body.error.message).toBe("boom");
+      expect(body.error.message).toBe("Internal server error");
       expect(body.error.statusCode).toBe(500);
       expect(JSON.stringify(body)).not.toContain("stack");
     });

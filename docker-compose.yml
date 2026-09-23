@@ -9,7 +9,7 @@ services:
       - dynamodb-data:/home/dynamodblocal/data
     working_dir: /home/dynamodblocal
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8000 || exit 0"]
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:8000"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -30,7 +30,8 @@ services:
       DYNAMODB_TABLE_NAME: SkiLifts
       CORS_ORIGIN: "*"
     depends_on:
-      - dynamodb-local
+      dynamodb-local:
+        condition: service_healthy
     healthcheck:
       test:
         [

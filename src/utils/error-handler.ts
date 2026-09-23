@@ -116,13 +116,16 @@ export function formatErrorResponse(error: unknown): ErrorResponseBody {
     error &&
     typeof error === "object" &&
     "statusCode" in error &&
-    typeof (error as { statusCode: unknown }).statusCode === "number"
+    typeof error.statusCode === "number"
   ) {
-    const statusCode = (error as { statusCode: number }).statusCode;
+    const { statusCode } = error;
+    // Never echo internal error text for 5xx; 4xx messages are client-facing.
     const message =
-      "message" in error && typeof (error as { message: unknown }).message === "string"
-        ? (error as { message: string }).message
-        : "Request error";
+      statusCode >= 500
+        ? "Internal server error"
+        : "message" in error && typeof error.message === "string"
+          ? error.message
+          : "Request error";
     return {
       error: {
         message,
@@ -132,11 +135,10 @@ export function formatErrorResponse(error: unknown): ErrorResponseBody {
     };
   }
 
-  const message = error instanceof Error && error.message ? error.message : "Internal server error";
-
+  // Unknown errors may carry internal details (hostnames, SQL, AWS messages): mask them.
   return {
     error: {
-      message,
+      message: "Internal server error",
       code: "INTERNAL_ERROR",
       statusCode: 500,
     },

@@ -33,6 +33,7 @@ const dynamoDBPlugin: FastifyPluginAsync = async (fastify) => {
 
   fastify.addHook("onClose", async (instance) => {
     instance.log.info("Closing DynamoDB client");
+    instance.dynamodb.destroy();
   });
 
   fastify.log.info("DynamoDB client initialized successfully");

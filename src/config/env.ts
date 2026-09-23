@@ -18,7 +18,7 @@ const envSchema = z.object({
 
   DYNAMODB_MODE: z.enum(["local", "remote"]).default("local"),
   DYNAMODB_TABLE_NAME: z.string().min(1).default("SkiLifts"),
-  DYNAMODB_LOCAL_ENDPOINT: z.string().url().default("http://localhost:8000"),
+  DYNAMODB_LOCAL_ENDPOINT: z.url().default("http://localhost:8000"),
   DYNAMODB_LOCAL_REGION: z.string().default("us-east-1"),
 
   AWS_REGION: z.string().default("us-east-1"),
