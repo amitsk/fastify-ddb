@@ -11,7 +11,7 @@ mirroring the TypeScript/Fastify `fastify-ddb` design, runnable against local Dy
   fallback if drift appears).
 - Frameworks: **FastAPI** (Pydantic v2 mirrors Zod; native `/docs`) + **Gin**
   (most widely recognized Go demo framework).
-- Layout: **separate local repos** — `python/fastify-ddb`, `go/fastify-ddb` —
+- Layout: **separate local repos** — `python/fastapi-ddb`, `go/gin-ddb` —
   each with a self-contained language spec vendored at creation.
 - Scope: **full parity** per repo (API + Dockerfile + compose + table script + tests +
   native-language CDK stack).
@@ -41,7 +41,7 @@ table keys `Lift`/`Metadata`, GSI `SkiLiftsByRiders` with `ALL`.
 equivalent headers, slowapi 100/min disabled in test, request-id, envelope handlers,
 native `/docs`) · `scripts/create_table.py` · Dockerfile · compose with
 `dynamodb-local` · pytest unit+integration mirroring TS · native Python CDK stack.
-Python 3.13, Pydantic v2. Full detail: `python/fastify-ddb` spec §3–§15.
+Python 3.13, Pydantic v2. Full detail: `python/fastapi-ddb` spec §3–§15.
 
 ## 3. Go mapping (Gin)
 
@@ -52,7 +52,7 @@ DynamoDB interface for fakes) · `internal/service` · `internal/handlers`
 (`NoRoute`/`NoMethod` included) · `internal/server` (engine assembly, `/docs`) ·
 `cmd/api/main.go` (graceful shutdown) · `scripts/createtable` · Dockerfile · compose ·
 `go test` + httptest suites mirroring TS · native Go CDK stack (jsii sidecar at synth).
-Go 1.24+. Full detail: `go/fastify-ddb` spec §3–§15.
+Go 1.24+. Full detail: `go/gin-ddb` spec §3–§15.
 
 ## 4. Deliberate parity decisions
 
