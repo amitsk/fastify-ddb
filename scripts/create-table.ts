@@ -4,6 +4,7 @@ import {
   ResourceInUseException,
 } from "@aws-sdk/client-dynamodb";
 import dotenv from "dotenv";
+import { GSI_NAME } from "../src/db/dynamodb.client.js";
 
 // Load environment variables
 dotenv.config();
@@ -48,7 +49,7 @@ async function createTable() {
     ],
     GlobalSecondaryIndexes: [
       {
-        IndexName: "SkiLiftsByRiders",
+        IndexName: GSI_NAME,
         KeySchema: [
           {
             AttributeName: "Lift",
@@ -63,6 +64,7 @@ async function createTable() {
         Projection: {
           ProjectionType: "ALL",
         },
+        // ProvisionedThroughput is used for local DynamoDB; CDK uses PAY_PER_REQUEST in AWS.
         ProvisionedThroughput: {
           ReadCapacityUnits: 5,
           WriteCapacityUnits: 5,
@@ -94,9 +96,11 @@ async function createTable() {
 createTable()
   .then(() => {
     console.log("\nSetup complete!");
-    process.exit(0);
   })
   .catch((error) => {
     console.error("\nSetup failed:", error);
-    process.exit(1);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    client.destroy();
   });

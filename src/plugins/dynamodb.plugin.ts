@@ -2,6 +2,7 @@ import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { createDynamoDBClient, getDynamoDBConfig } from "../db/dynamodb.client.js";
+import { SkiLiftRepository } from "../repositories/skilift.repository.js";
 import { SkiLiftService } from "../services/skilift.service.js";
 
 /**
@@ -26,7 +27,8 @@ const dynamoDBPlugin: FastifyPluginAsync = async (fastify) => {
   );
 
   const dynamodbClient = createDynamoDBClient(config);
-  const skiLiftService = new SkiLiftService(dynamodbClient);
+  const skiLiftRepository = new SkiLiftRepository(dynamodbClient);
+  const skiLiftService = new SkiLiftService(skiLiftRepository);
 
   fastify.decorate("dynamodb", dynamodbClient);
   fastify.decorate("skiLiftService", skiLiftService);

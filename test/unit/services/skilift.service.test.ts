@@ -9,6 +9,7 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import { mockClient } from "aws-sdk-client-mock";
 import { beforeEach, describe, expect, it } from "vitest";
+import { SkiLiftRepository } from "../../../src/repositories/skilift.repository.js";
 import { SkiLiftService } from "../../../src/services/skilift.service.js";
 import {
   ConflictError,
@@ -45,7 +46,8 @@ describe("SkiLiftService", () => {
 
   beforeEach(() => {
     mockDynamoDB.reset();
-    service = new SkiLiftService(mockDynamoDB as unknown as DynamoDBDocumentClient);
+    const repo = new SkiLiftRepository(mockDynamoDB as unknown as DynamoDBDocumentClient);
+    service = new SkiLiftService(repo);
   });
 
   describe("createStaticData", () => {
@@ -206,7 +208,7 @@ describe("SkiLiftService", () => {
       const liftData = multipleLifts.slice(0, 2);
       mockDynamoDB.on(QueryCommand).resolves(createQueryResponse(liftData));
 
-      const result = await service.queryLiftData("Summit Express", 5);
+      const result = await service.queryLiftData("Summit Express", { limit: 5 });
 
       const call = mockDynamoDB.call(0);
       expect((call.args[0].input as { Limit: number }).Limit).toBe(5);

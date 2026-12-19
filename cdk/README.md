@@ -15,18 +15,18 @@ This directory contains AWS CDK infrastructure code to deploy the Fastify Dynamo
 
 1. **AWS Account**: Active AWS account with appropriate permissions
 2. **AWS CLI**: Configured with credentials (`aws configure`)
-3. **Node.js**: Version 18 or higher
+3. **Node.js**: Version 24 or higher
 4. **Docker**: For building container images
-5. **VPC**: Existing VPC in your AWS account
-6. **DynamoDB Tables**: 
-   - Test: `SkiLifts-test`
-   - Prod: `SkiLifts`
+5. **VPC**: Existing non-default VPC in your AWS account
+
+The stack **creates and manages** the DynamoDB tables (`SkiLifts-test` and `SkiLifts`) and the `SkiLiftsByRiders` GSI automatically using `PAY_PER_REQUEST` billing. In production, point-in-time recovery is enabled and the removal policy is `RETAIN`.
 
 ## Environment Configuration
 
 The deployment supports two environments:
 
 ### Test Environment
+
 - **CPU**: 0.5 vCPU
 - **Memory**: 1 GB
 - **Scaling**: 1-2 tasks
@@ -34,6 +34,7 @@ The deployment supports two environments:
 - **Log Level**: debug
 
 ### Production Environment
+
 - **CPU**: 1 vCPU
 - **Memory**: 2 GB
 - **Scaling**: 2-10 tasks
@@ -43,22 +44,28 @@ The deployment supports two environments:
 ## Setup
 
 1. **Install CDK dependencies**:
+
    ```bash
    npm run cdk:install
    ```
 
 2. **Bootstrap CDK** (first time only):
+
    ```bash
    cd cdk
    npx cdk bootstrap
    ```
 
-3. **Configure AWS credentials**:
+3. **Configure AWS credentials and required environment variables**:
+
    ```bash
+   export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
    export AWS_PROFILE=your-profile
-   # or
-   export AWS_ACCESS_KEY_ID=your-key
-   export AWS_SECRET_ACCESS_KEY=your-secret
+   # Optional overrides (see lib/config.ts):
+   # export AWS_REGION=us-east-1
+   # export PROD_CORS_ORIGIN=https://your-app.example.com
+   # export PROD_ACM_CERTIFICATE_ARN=arn:aws:acm:...   # Enables HTTPS + HTTP redirect
+   # export PROD_ALARM_TOPIC_ARN=arn:aws:sns:...       # Wires CPU/5xx alarms to SNS
    ```
 
 ## VPC Configuration
@@ -69,7 +76,7 @@ To specify a particular VPC, edit `lib/config.ts` and add VPC lookup tags:
 
 ```typescript
 vpcLookupTags: {
-  Environment: 'test'  // or 'prod'
+  Environment: "test"; // or 'prod'
 }
 ```
 
@@ -77,40 +84,59 @@ vpcLookupTags: {
 
 ### Test Environment
 
-1. **Synthesize CloudFormation template**:
+1. **Type-check the CDK app**:
+
+   ```bash
+   npm --prefix cdk run typecheck
+   ```
+
+2. **Synthesize CloudFormation template**:
+
    ```bash
    npm run cdk:synth:test
    ```
 
-2. **Preview changes**:
+3. **Preview changes**:
+
    ```bash
    npm run cdk:diff:test
    ```
 
-3. **Deploy**:
+4. **Deploy**:
+
    ```bash
    npm run cdk:deploy:test
    ```
 
-4. **Access the service**:
+5. **Access the service**:
    The deployment will output the Load Balancer DNS name. Access your API at:
+
    ```
    http://<load-balancer-dns>/health
    ```
 
 ### Production Environment
 
-1. **Synthesize CloudFormation template**:
+1. **Type-check the CDK app**:
+
+   ```bash
+   npm --prefix cdk run typecheck
+   ```
+
+2. **Synthesize CloudFormation template**:
+
    ```bash
    npm run cdk:synth:prod
    ```
 
-2. **Preview changes**:
+3. **Preview changes**:
+
    ```bash
    npm run cdk:diff:prod
    ```
 
-3. **Deploy**:
+4. **Deploy**:
+
    ```bash
    npm run cdk:deploy:prod
    ```
@@ -120,7 +146,8 @@ vpcLookupTags: {
 After deployment, the stack outputs:
 
 - **LoadBalancerDNS**: DNS name of the Application Load Balancer
-- **ServiceURL**: Full HTTP URL to access the service
+- **ServiceURL**: Full HTTP/HTTPS URL to access the service
+- **TableName**: DynamoDB table name created by the stack
 - **ClusterName**: ECS cluster name
 - **ServiceName**: ECS service name
 
@@ -129,6 +156,7 @@ After deployment, the stack outputs:
 ### CloudWatch Logs
 
 Logs are available in CloudWatch:
+
 - Test: `/ecs/fastify-ddb-test`
 - Prod: `/ecs/fastify-ddb-prod`
 
@@ -142,6 +170,7 @@ To deploy code changes:
 
 1. Make your code changes in the main project
 2. Run the deploy command for your environment:
+
    ```bash
    npm run cdk:deploy:test
    # or
@@ -149,6 +178,7 @@ To deploy code changes:
    ```
 
 The CDK will automatically:
+
 - Build a new Docker image
 - Push it to ECR
 - Update the ECS service with the new image
@@ -172,6 +202,7 @@ npm run cdk:destroy:prod
 ### Environment Variables
 
 Edit `lib/config.ts` to modify:
+
 - Task sizing (CPU/memory)
 - Scaling parameters
 - DynamoDB table names
@@ -192,6 +223,7 @@ vpcLookupTags: {
 ### Container Configuration
 
 Edit `lib/fargate-stack.ts` to modify:
+
 - Health check settings
 - Container environment variables
 - Auto-scaling policies
@@ -201,6 +233,7 @@ Edit `lib/fargate-stack.ts` to modify:
 ### VPC Not Found
 
 If you get a "VPC not found" error:
+
 1. Ensure a VPC exists in your account
 2. Check the region matches your configuration
 3. Add specific VPC lookup tags in `lib/config.ts`

@@ -20,11 +20,13 @@ describe("Error Handlers", () => {
       expect(error.statusCode).toBe(500);
     });
 
-    it("should create error with cause", () => {
+    it("should preserve own stack and set standard cause", () => {
       const cause = new Error("Connection timeout");
       const error = new DynamoDBError("Database operation failed", cause);
       expect(error.message).toBe("Database operation failed");
       expect(error.cause).toBe(cause);
+      expect(error.stack).not.toBe(cause.stack);
+      expect(error.stack).toContain("DynamoDBError");
     });
 
     it("should be instance of Error", () => {
@@ -96,6 +98,18 @@ describe("Error Handlers", () => {
         name: "ConditionalCheckFailedException",
       });
       expect(() => mapAwsError(err, "fail")).toThrow(NotFoundError);
+    });
+
+    it("maps ConditionalCheckFailedException to ConflictError when requested", () => {
+      const err = Object.assign(new Error("cond"), {
+        name: "ConditionalCheckFailedException",
+      });
+      expect(() =>
+        mapAwsError(err, "fail", {
+          onConditionFailed: "conflict",
+          conditionFailedMessage: "already exists",
+        })
+      ).toThrow(ConflictError);
     });
 
     it("maps throttling to 503", () => {

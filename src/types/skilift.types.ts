@@ -64,6 +64,7 @@ export interface PaginatedResponse<T> {
   lastEvaluatedKey?: {
     Lift: string;
     Metadata: string;
+    TotalUniqueLiftRiders?: number;
   };
   count: number;
 }

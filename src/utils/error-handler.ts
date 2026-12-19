@@ -36,30 +36,42 @@ export class ConflictError extends AppError {
 }
 
 export class DynamoDBError extends AppError {
-  public cause?: unknown;
-
   constructor(message: string, originalError?: unknown) {
+    // Use standard ES2022 Error.cause so this.stack keeps the app call site
+    // while error.cause retains the original AWS SDK error.
     super(message, 500, "DYNAMODB_ERROR");
-    if (originalError) {
+    if (originalError !== undefined) {
       this.cause = originalError;
-      if (originalError instanceof Error && originalError.stack) {
-        this.stack = originalError.stack;
-      }
     }
   }
 }
 
+export type MapAwsErrorOptions = {
+  /** ConditionalCheckFailedException means 409 on conditional create, 404 on update/delete. */
+  onConditionFailed?: "not_found" | "conflict";
+  conditionFailedMessage?: string;
+};
+
 /**
  * Map known AWS / DynamoDB errors to application errors.
  */
-export function mapAwsError(error: unknown, fallbackMessage: string): never {
+export function mapAwsError(
+  error: unknown,
+  fallbackMessage: string,
+  options?: MapAwsErrorOptions
+): never {
   const name =
     error && typeof error === "object" && "name" in error
       ? String((error as { name: string }).name)
       : "";
 
   if (name === "ConditionalCheckFailedException") {
-    throw new NotFoundError("Resource not found or condition failed");
+    if (options?.onConditionFailed === "conflict") {
+      throw new ConflictError(options.conditionFailedMessage ?? "Resource already exists");
+    }
+    throw new NotFoundError(
+      options?.conditionFailedMessage ?? "Resource not found or condition failed"
+    );
   }
   if (name === "ResourceNotFoundException") {
     throw new NotFoundError("DynamoDB table or resource not found");
@@ -111,7 +123,7 @@ export function formatErrorResponse(error: unknown): ErrorResponseBody {
     };
   }
 
-  // Fastify validation / malformed JSON
+  // Fastify validation (including fastify-type-provider-zod) / malformed JSON
   if (
     error &&
     typeof error === "object" &&
@@ -119,6 +131,17 @@ export function formatErrorResponse(error: unknown): ErrorResponseBody {
     typeof error.statusCode === "number"
   ) {
     const { statusCode } = error;
+    const hasValidation = "validation" in error && Array.isArray(error.validation);
+    if (statusCode === 400 && hasValidation) {
+      return {
+        error: {
+          message: "Validation failed",
+          code: "VALIDATION_ERROR",
+          statusCode: 400,
+          details: error.validation,
+        },
+      };
+    }
     // Never echo internal error text for 5xx; 4xx messages are client-facing.
     const message =
       statusCode >= 500

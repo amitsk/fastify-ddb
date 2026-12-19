@@ -1,27 +1,17 @@
-import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import type { AwsStub } from "aws-sdk-client-mock";
-import { mockClient } from "aws-sdk-client-mock";
-
 /**
- * Test utilities and helpers
+ * Test response factories and helpers for mocked DynamoDB commands.
  */
 
-/**
- * Create a mocked DynamoDB Document Client
- */
-export function createMockDynamoDBClient(): AwsStub<any, any, any> {
-  return mockClient(DynamoDBDocumentClient);
+export interface MockDynamoDBError extends Error {
+  name: string;
+  code: string;
+  $metadata: {
+    httpStatusCode: number;
+  };
 }
 
 /**
- * Reset all mocks
- */
-export function resetMocks(mockDb: AwsStub<any, any, any>): void {
-  mockDb.reset();
-}
-
-/**
- * Create a successful DynamoDB response
+ * Create a successful DynamoDB GetCommand response
  */
 export function createSuccessResponse<T>(item: T) {
   return {
@@ -33,9 +23,9 @@ export function createSuccessResponse<T>(item: T) {
 }
 
 /**
- * Create a successful query/scan response
+ * Create a successful QueryCommand / ScanCommand response
  */
-export function createQueryResponse<T>(items: T[], lastEvaluatedKey?: any) {
+export function createQueryResponse<T>(items: T[], lastEvaluatedKey?: Record<string, unknown>) {
   return {
     Items: items,
     Count: items.length,
@@ -48,7 +38,7 @@ export function createQueryResponse<T>(items: T[], lastEvaluatedKey?: any) {
 }
 
 /**
- * Create a successful put/update response
+ * Create a successful PutCommand response
  */
 export function createPutResponse() {
   return {
@@ -59,7 +49,7 @@ export function createPutResponse() {
 }
 
 /**
- * Create a successful update response with attributes
+ * Create a successful UpdateCommand response with returned attributes
  */
 export function createUpdateResponse<T>(attributes: T) {
   return {
@@ -71,7 +61,7 @@ export function createUpdateResponse<T>(attributes: T) {
 }
 
 /**
- * Create a successful delete response
+ * Create a successful DeleteCommand response
  */
 export function createDeleteResponse() {
   return {
@@ -82,60 +72,14 @@ export function createDeleteResponse() {
 }
 
 /**
- * Create a DynamoDB error
+ * Create a DynamoDB-shaped error object
  */
-export function createDynamoDBError(code: string, message: string) {
-  const error = new Error(message) as any;
+export function createDynamoDBError(code: string, message: string): MockDynamoDBError {
+  const error = new Error(message) as MockDynamoDBError;
   error.name = code;
   error.code = code;
   error.$metadata = {
     httpStatusCode: code === "ResourceNotFoundException" ? 404 : 500,
   };
   return error;
-}
-
-/**
- * Wait for a promise to resolve (useful for async tests)
- */
-export async function waitFor(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Assert that an error is thrown with a specific message
- */
-export async function expectToThrow(
-  fn: () => Promise<any>,
-  errorClass?: any,
-  messageContains?: string
-): Promise<void> {
-  let error: Error | null = null;
-  try {
-    await fn();
-  } catch (e) {
-    error = e as Error;
-  }
-
-  if (!error) {
-    throw new Error("Expected function to throw an error, but it did not");
-  }
-
-  if (errorClass && !(error instanceof errorClass)) {
-    throw new Error(
-      `Expected error to be instance of ${errorClass.name}, but got ${error.constructor.name}`
-    );
-  }
-
-  if (messageContains && !error.message.includes(messageContains)) {
-    throw new Error(
-      `Expected error message to contain "${messageContains}", but got "${error.message}"`
-    );
-  }
-}
-
-/**
- * Create a partial mock of an object
- */
-export function createPartialMock<T>(partial: Partial<T>): T {
-  return partial as T;
 }

@@ -5,10 +5,20 @@ import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import Fastify from "fastify";
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { z } from "zod";
 import { getEnv, isDevelopment, isTest } from "./config/env.js";
 import dynamoDBPlugin from "./plugins/dynamodb.plugin.js";
 import { skiLiftRoutes } from "./routes/skilift.routes.js";
 import { formatErrorResponse, getStatusCodeFromError } from "./utils/error-handler.js";
+
+const API_TITLE = "Fastify DynamoDB API";
+const API_DESCRIPTION = "Ski Lift CRUD API with DynamoDB";
+const API_VERSION = "1.0.0";
 
 /**
  * Build Fastify server
@@ -39,6 +49,9 @@ export async function buildServer() {
     },
     requestIdHeader: "x-request-id",
   });
+
+  fastify.setValidatorCompiler(validatorCompiler);
+  fastify.setSerializerCompiler(serializerCompiler);
 
   // Global error handler (Zod, AppError, Fastify errors)
   fastify.setErrorHandler((error, request, reply) => {
@@ -96,9 +109,9 @@ export async function buildServer() {
   await fastify.register(swagger, {
     openapi: {
       info: {
-        title: "Fastify DynamoDB API",
-        description: "Ski Lift CRUD API with DynamoDB",
-        version: "1.0.0",
+        title: API_TITLE,
+        description: API_DESCRIPTION,
+        version: API_VERSION,
       },
       servers: [
         {
@@ -110,6 +123,7 @@ export async function buildServer() {
         { name: "skilifts", description: "Ski lift operations" },
       ],
     },
+    transform: jsonSchemaTransform,
   });
 
   await fastify.register(swaggerUi, {
@@ -129,15 +143,13 @@ export async function buildServer() {
     {
       schema: {
         tags: ["health"],
+        summary: "Liveness check",
         response: {
-          200: {
-            type: "object",
-            properties: {
-              status: { type: "string" },
-              timestamp: { type: "string" },
-              uptime: { type: "number" },
-            },
-          },
+          200: z.object({
+            status: z.string(),
+            timestamp: z.string(),
+            uptime: z.number(),
+          }),
         },
       },
     },
@@ -156,14 +168,15 @@ export async function buildServer() {
         tags: ["health"],
       },
     },
-    async (_request, reply) => {
+    async (request, reply) => {
       try {
         await fastify.skiLiftService.checkReadiness();
         return {
           status: "ready",
           timestamp: new Date().toISOString(),
         };
-      } catch {
+      } catch (err) {
+        request.log.warn({ err }, "Readiness check failed");
         return reply.code(503).send({
           error: {
             message: "DynamoDB is not reachable",
@@ -176,9 +189,9 @@ export async function buildServer() {
   );
 
   fastify.get("/", async () => ({
-    name: "Fastify DynamoDB API",
-    version: "1.0.0",
-    description: "Ski Lift CRUD API with DynamoDB",
+    name: API_TITLE,
+    version: API_VERSION,
+    description: API_DESCRIPTION,
     endpoints: {
       health: "/health",
       ready: "/ready",

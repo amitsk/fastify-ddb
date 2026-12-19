@@ -99,7 +99,7 @@ export class FargateStack extends cdk.Stack {
       healthCheck: {
         command: [
           "CMD-SHELL",
-          "node -e \"fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+          `node -e "fetch('http://localhost:${config.port}/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`,
         ],
         interval: cdk.Duration.seconds(30),
         timeout: cdk.Duration.seconds(5),

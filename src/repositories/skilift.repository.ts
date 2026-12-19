@@ -15,7 +15,7 @@ import type {
   SkiLiftRecord,
   SkiLiftStaticData,
 } from "../types/skilift.types.js";
-import { ConflictError, mapAwsError, ValidationError } from "../utils/error-handler.js";
+import { mapAwsError, ValidationError } from "../utils/error-handler.js";
 import { decodeNextToken, encodeNextToken } from "../utils/pagination.js";
 
 type UpdateFieldMap = Record<string, unknown>;
@@ -46,14 +46,10 @@ export class SkiLiftRepository {
         })
       );
     } catch (error) {
-      const name =
-        error && typeof error === "object" && "name" in error
-          ? String((error as { name: string }).name)
-          : "";
-      if (name === "ConditionalCheckFailedException") {
-        throw new ConflictError(`Ski lift data already exists for ${item.Lift} - ${item.Metadata}`);
-      }
-      mapAwsError(error, "Failed to put ski lift data");
+      mapAwsError(error, "Failed to put ski lift data", {
+        onConditionFailed: "conflict",
+        conditionFailedMessage: `Ski lift data already exists for ${item.Lift} - ${item.Metadata}`,
+      });
     }
   }
 
@@ -251,6 +247,7 @@ export class SkiLiftRepository {
   ): PaginatedResponse<SkiLiftRecord> {
     const lastKey = result.LastEvaluatedKey;
     const nextToken = encodeNextToken(lastKey);
+    const totalRiders = lastKey?.TotalUniqueLiftRiders;
     return {
       items: items ?? [],
       nextToken,
@@ -258,6 +255,7 @@ export class SkiLiftRepository {
         ? {
             Lift: String(lastKey.Lift ?? ""),
             Metadata: String(lastKey.Metadata ?? ""),
+            ...(typeof totalRiders === "number" ? { TotalUniqueLiftRiders: totalRiders } : {}),
           }
         : undefined,
       count: result.Count ?? items?.length ?? 0,

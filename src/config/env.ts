@@ -5,11 +5,13 @@ import { z } from "zod";
  * Parsed lazily so dotenv can load before first access.
  */
 
+const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default("0.0.0.0"),
-  LOG_LEVEL: z.string().default("info"),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   CORS_ORIGIN: z.string().default("*"),
   CORS_CREDENTIALS: z
     .enum(["true", "false"])

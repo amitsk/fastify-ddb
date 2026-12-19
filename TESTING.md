@@ -39,7 +39,7 @@ This project uses **Vitest** as the test runner and **aws-sdk-client-mock** for 
 
 ### Install Dependencies
 
-Dependencies are already installed in the project:
+After cloning the repository, install dependencies:
 
 ```bash
 npm install
@@ -96,6 +96,7 @@ open coverage/index.html
 ```
 
 Coverage thresholds are set to 80% for:
+
 - Lines
 - Functions
 - Branches
@@ -109,6 +110,7 @@ npm run test:ui
 ```
 
 The UI provides:
+
 - Visual test runner
 - Real-time test results
 - Coverage visualization
@@ -122,12 +124,17 @@ test/
 │   ├── mock-data.ts          # Sample test data
 │   └── test-utils.ts         # Shared utilities
 ├── unit/
-│   ├── services/
-│   │   └── skilift.service.test.ts
+│   ├── config/
+│   │   └── env.test.ts
+│   ├── db/
+│   │   └── dynamodb.client.test.ts
 │   ├── schemas/
 │   │   └── skilift.schemas.test.ts
+│   ├── services/
+│   │   └── skilift.service.test.ts
 │   └── utils/
-│       └── error-handler.test.ts
+│       ├── error-handler.test.ts
+│       └── pagination.test.ts
 └── integration/
     └── routes/
         └── skilift.routes.test.ts
@@ -138,6 +145,7 @@ test/
 #### `test/helpers/mock-data.ts`
 
 Contains sample data for testing:
+
 - `validStaticData` - Valid static lift data
 - `validDynamicData` - Valid dynamic lift data
 - `validResortData` - Valid resort data
@@ -147,6 +155,7 @@ Contains sample data for testing:
 #### `test/helpers/test-utils.ts`
 
 Utility functions:
+
 - `createMockDynamoDBClient()` - Create mocked DynamoDB client
 - `createSuccessResponse()` - Mock successful DynamoDB response
 - `createQueryResponse()` - Mock query/scan response
@@ -157,103 +166,104 @@ Utility functions:
 ### Unit Test Example
 
 ```typescript
-import { mockClient } from 'aws-sdk-client-mock';
-import { describe, expect, it, beforeEach } from 'vitest';
-import { PutCommand } from '@aws-sdk/lib-dynamodb';
-import { SkiLiftService } from '../../../src/services/skilift.service.js';
-import { validStaticData } from '../../helpers/mock-data.js';
-import { createPutResponse } from '../../helpers/test-utils.js';
+import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { mockClient } from "aws-sdk-client-mock";
+import { beforeEach, describe, expect, it } from "vitest";
+import { SkiLiftService } from "../../../src/services/skilift.service.js";
+import { validStaticData } from "../../helpers/mock-data.js";
+import { createPutResponse } from "../../helpers/test-utils.js";
 
-const mockDynamoDB = mockClient({} as any);
+const mockDynamoDB = mockClient(DynamoDBDocumentClient);
 
-describe('SkiLiftService', () => {
-    let service: SkiLiftService;
+describe("SkiLiftService", () => {
+  let service: SkiLiftService;
 
-    beforeEach(() => {
-        mockDynamoDB.reset();
-        service = new SkiLiftService(mockDynamoDB as any);
-    });
+  beforeEach(() => {
+    mockDynamoDB.reset();
+    service = new SkiLiftService(mockDynamoDB as unknown as DynamoDBDocumentClient);
+  });
 
-    it('should create static data', async () => {
-        mockDynamoDB.on(PutCommand).resolves(createPutResponse());
+  it("should create static data", async () => {
+    mockDynamoDB.on(PutCommand).resolves(createPutResponse());
 
-        const result = await service.createStaticData(validStaticData);
+    const result = await service.createStaticData(validStaticData);
 
-        expect(result.Lift).toBe('Summit Express');
-        expect(mockDynamoDB.calls()).toHaveLength(1);
-    });
+    expect(result.Lift).toBe("Summit Express");
+    expect(mockDynamoDB.calls()).toHaveLength(1);
+  });
 });
 ```
 
 ### Integration Test Example
 
 ```typescript
-import { mockClient } from 'aws-sdk-client-mock';
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { build } from '../../../src/app.js';
-import { PutCommand } from '@aws-sdk/lib-dynamodb';
-import { validStaticData } from '../../helpers/mock-data.js';
-import { createPutResponse } from '../../helpers/test-utils.js';
+import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { mockClient } from "aws-sdk-client-mock";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { build } from "../../../src/app.js";
+import { validStaticData } from "../../helpers/mock-data.js";
+import { createPutResponse } from "../../helpers/test-utils.js";
 
-const mockDynamoDB = mockClient({} as any);
+const mockDynamoDB = mockClient(DynamoDBDocumentClient);
 
-describe('POST /api/skilifts/static', () => {
-    let app;
+describe("POST /api/skilifts/static", () => {
+  let app: FastifyInstance;
 
-    beforeEach(async () => {
-        mockDynamoDB.reset();
-        app = await build();
-        await app.ready();
+  beforeEach(async () => {
+    mockDynamoDB.reset();
+    app = await build();
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("should create static ski lift data", async () => {
+    mockDynamoDB.on(PutCommand).resolves(createPutResponse());
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/skilifts/static",
+      payload: validStaticData,
     });
 
-    afterEach(async () => {
-        await app.close();
-    });
-
-    it('should create static ski lift data', async () => {
-        mockDynamoDB.on(PutCommand).resolves(createPutResponse());
-
-        const response = await app.inject({
-            method: 'POST',
-            url: '/api/skilifts/static',
-            payload: validStaticData,
-        });
-
-        expect(response.statusCode).toBe(201);
-        const body = JSON.parse(response.body);
-        expect(body.Lift).toBe('Summit Express');
-    });
+    expect(response.statusCode).toBe(201);
+    const body = JSON.parse(response.body);
+    expect(body.Lift).toBe("Summit Express");
+  });
 });
 ```
 
 ### Schema Validation Test Example
 
 ```typescript
-import { describe, expect, it } from 'vitest';
-import { createStaticDataSchema } from '../../../src/schemas/skilift.schemas.js';
+import { describe, expect, it } from "vitest";
+import { createStaticDataSchema } from "../../../src/schemas/skilift.schemas.js";
 
-describe('createStaticDataSchema', () => {
-    it('should validate valid data', () => {
-        const result = createStaticDataSchema.safeParse({
-            Lift: 'Summit Express',
-            ExperiencedRidersOnly: false,
-            VerticalFeet: 2500,
-            LiftTime: '8:00',
-        });
-
-        expect(result.success).toBe(true);
+describe("createStaticDataSchema", () => {
+  it("should validate valid data", () => {
+    const result = createStaticDataSchema.safeParse({
+      Lift: "Summit Express",
+      ExperiencedRidersOnly: false,
+      VerticalFeet: 2500,
+      LiftTime: "8:00",
     });
 
-    it('should reject negative VerticalFeet', () => {
-        const result = createStaticDataSchema.safeParse({
-            Lift: 'Summit Express',
-            ExperiencedRidersOnly: false,
-            VerticalFeet: -100,
-            LiftTime: '8:00',
-        });
+    expect(result.success).toBe(true);
+  });
 
-        expect(result.success).toBe(false);
+  it("should reject negative VerticalFeet", () => {
+    const result = createStaticDataSchema.safeParse({
+      Lift: "Summit Express",
+      ExperiencedRidersOnly: false,
+      VerticalFeet: -100,
+      LiftTime: "8:00",
     });
+
+    expect(result.success).toBe(false);
+  });
 });
 ```
 
@@ -262,53 +272,61 @@ describe('createStaticDataSchema', () => {
 ### Mocking DynamoDB Commands
 
 ```typescript
-import { mockClient } from 'aws-sdk-client-mock';
-import { GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+} from "@aws-sdk/lib-dynamodb";
+import { mockClient } from "aws-sdk-client-mock";
 
-const mockDynamoDB = mockClient({} as any);
+const mockDynamoDB = mockClient(DynamoDBDocumentClient);
 
 // Mock successful Get
 mockDynamoDB.on(GetCommand).resolves({
-    Item: { Lift: 'Summit Express', Metadata: 'Static Data' },
+  Item: { Lift: "Summit Express", Metadata: "Static Data" },
 });
 
 // Mock successful Put
 mockDynamoDB.on(PutCommand).resolves({
-    $metadata: { httpStatusCode: 200 },
+  $metadata: { httpStatusCode: 200 },
 });
 
 // Mock successful Query with pagination
 mockDynamoDB.on(QueryCommand).resolves({
-    Items: [/* items */],
-    Count: 10,
-    LastEvaluatedKey: { Lift: 'Test', Metadata: 'Data' },
+  Items: [
+    /* items */
+  ],
+  Count: 10,
+  LastEvaluatedKey: { Lift: "Test", Metadata: "Data" },
 });
 
 // Mock error
-mockDynamoDB.on(GetCommand).rejects(
-    new Error('ResourceNotFoundException')
-);
+mockDynamoDB.on(GetCommand).rejects(new Error("ResourceNotFoundException"));
 ```
 
 ### Conditional Mocking
 
 ```typescript
 // Mock different responses based on input
-mockDynamoDB.on(GetCommand)
-    .callsFake((input) => {
-        if (input.Key.Lift === 'Existing') {
-            return { Item: { /* data */ } };
-        }
-        return { Item: undefined };
-    });
+mockDynamoDB.on(GetCommand).callsFake((input) => {
+  if (input.Key.Lift === "Existing") {
+    return {
+      Item: {
+        /* data */
+      },
+    };
+  }
+  return { Item: undefined };
+});
 ```
 
 ### Resetting Mocks
 
 ```typescript
 beforeEach(() => {
-    // Reset all mocks before each test
-    mockDynamoDB.reset();
+  // Reset all mocks before each test
+  mockDynamoDB.reset();
 });
 ```
 
@@ -320,8 +338,8 @@ Each test should be independent and not rely on other tests:
 
 ```typescript
 beforeEach(() => {
-    mockDynamoDB.reset();
-    service = new SkiLiftService(mockDynamoDB as any);
+  mockDynamoDB.reset();
+  service = new SkiLiftService(mockDynamoDB as any);
 });
 ```
 
@@ -329,27 +347,27 @@ beforeEach(() => {
 
 ```typescript
 // ✅ Good
-it('should return 404 when ski lift not found', async () => {});
+it("should return 404 when ski lift not found", async () => {});
 
 // ❌ Bad
-it('test get', async () => {});
+it("test get", async () => {});
 ```
 
 ### 3. Test One Thing Per Test
 
 ```typescript
 // ✅ Good
-it('should create static data successfully', async () => {
-    // Test only creation
+it("should create static data successfully", async () => {
+  // Test only creation
 });
 
-it('should validate input data', async () => {
-    // Test only validation
+it("should validate input data", async () => {
+  // Test only validation
 });
 
 // ❌ Bad
-it('should create and validate data', async () => {
-    // Testing multiple things
+it("should create and validate data", async () => {
+  // Testing multiple things
 });
 ```
 
@@ -358,11 +376,11 @@ it('should create and validate data', async () => {
 Use shared test data from `test/helpers/mock-data.ts`:
 
 ```typescript
-import { validStaticData, invalidStaticData } from '../../helpers/mock-data.js';
+import { validStaticData, invalidStaticData } from "../../helpers/mock-data.js";
 
-it('should accept valid data', () => {
-    const result = schema.safeParse(validStaticData);
-    expect(result.success).toBe(true);
+it("should accept valid data", () => {
+  const result = schema.safeParse(validStaticData);
+  expect(result.success).toBe(true);
 });
 ```
 
@@ -371,28 +389,28 @@ it('should accept valid data', () => {
 Always test both success and error scenarios:
 
 ```typescript
-it('should create data successfully', async () => {
-    mockDynamoDB.on(PutCommand).resolves(createPutResponse());
-    // Test success
+it("should create data successfully", async () => {
+  mockDynamoDB.on(PutCommand).resolves(createPutResponse());
+  // Test success
 });
 
-it('should handle database errors', async () => {
-    mockDynamoDB.on(PutCommand).rejects(new Error('DB Error'));
-    // Test error handling
+it("should handle database errors", async () => {
+  mockDynamoDB.on(PutCommand).rejects(new Error("DB Error"));
+  // Test error handling
 });
 ```
 
 ### 6. Verify Mock Calls
 
 ```typescript
-it('should call DynamoDB with correct parameters', async () => {
-    mockDynamoDB.on(PutCommand).resolves(createPutResponse());
+it("should call DynamoDB with correct parameters", async () => {
+  mockDynamoDB.on(PutCommand).resolves(createPutResponse());
 
-    await service.createStaticData(validStaticData);
+  await service.createStaticData(validStaticData);
 
-    expect(mockDynamoDB.calls()).toHaveLength(1);
-    const call = mockDynamoDB.call(0);
-    expect(call.args[0].input.TableName).toBe('SkiLifts');
+  expect(mockDynamoDB.calls()).toHaveLength(1);
+  const call = mockDynamoDB.call(0);
+  expect(call.args[0].input.TableName).toBe("SkiLifts");
 });
 ```
 
@@ -400,7 +418,7 @@ it('should call DynamoDB with correct parameters', async () => {
 
 ```typescript
 afterEach(async () => {
-    await app.close();
+  await app.close();
 });
 ```
 
@@ -417,13 +435,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: "24"
+          cache: npm
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm run test:coverage
-      - uses: codecov/codecov-action@v3
+      - uses: codecov/codecov-action@v4
         with:
           files: ./coverage/lcov.info
 ```
@@ -483,8 +504,8 @@ coverage: {
 
 ```typescript
 beforeEach(() => {
-    mockDynamoDB.reset(); // Reset first
-    service = new SkiLiftService(mockDynamoDB as any);
+  mockDynamoDB.reset(); // Reset first
+  service = new SkiLiftService(mockDynamoDB as any);
 });
 ```
 
@@ -518,6 +539,7 @@ service = new SkiLiftService(mockDb as any);
 **Problem**: Tests run slowly
 
 **Solution**:
+
 - Run tests in parallel (Vitest default)
 - Use `test:unit` or `test:integration` for specific suites
 - Check for unnecessary `await` statements
@@ -534,38 +556,36 @@ service = new SkiLiftService(mockDb as any);
 ### Complete Test Suite Structure
 
 ```typescript
-describe('SkiLiftService', () => {
-    let service: SkiLiftService;
-    let mockDynamoDB: AwsStub<any, any, any>;
+describe("SkiLiftService", () => {
+  let service: SkiLiftService;
+  let mockDynamoDB: AwsStub<any, any, any>;
 
-    beforeEach(() => {
-        mockDynamoDB = mockClient({} as any);
-        mockDynamoDB.reset();
-        service = new SkiLiftService(mockDynamoDB as any);
+  beforeEach(() => {
+    mockDynamoDB = mockClient({} as any);
+    mockDynamoDB.reset();
+    service = new SkiLiftService(mockDynamoDB as any);
+  });
+
+  describe("createStaticData", () => {
+    it("should create successfully", async () => {
+      // Arrange
+      mockDynamoDB.on(PutCommand).resolves(createPutResponse());
+
+      // Act
+      const result = await service.createStaticData(validStaticData);
+
+      // Assert
+      expect(result).toEqual(validStaticDataResponse);
     });
 
-    describe('createStaticData', () => {
-        it('should create successfully', async () => {
-            // Arrange
-            mockDynamoDB.on(PutCommand).resolves(createPutResponse());
+    it("should handle errors", async () => {
+      // Arrange
+      mockDynamoDB.on(PutCommand).rejects(new Error("DB Error"));
 
-            // Act
-            const result = await service.createStaticData(validStaticData);
-
-            // Assert
-            expect(result).toEqual(validStaticDataResponse);
-        });
-
-        it('should handle errors', async () => {
-            // Arrange
-            mockDynamoDB.on(PutCommand).rejects(new Error('DB Error'));
-
-            // Act & Assert
-            await expect(
-                service.createStaticData(validStaticData)
-            ).rejects.toThrow();
-        });
+      // Act & Assert
+      await expect(service.createStaticData(validStaticData)).rejects.toThrow();
     });
+  });
 });
 ```
 

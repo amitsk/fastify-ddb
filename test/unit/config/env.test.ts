@@ -18,4 +18,16 @@ describe("env config", () => {
     const b = getEnv();
     expect(a).toBe(b);
   });
+
+  it("rejects invalid LOG_LEVEL values", () => {
+    const prev = process.env.LOG_LEVEL;
+    process.env.LOG_LEVEL = "debg";
+    resetEnv();
+    try {
+      expect(() => getEnv()).toThrow(/LOG_LEVEL/);
+    } finally {
+      process.env.LOG_LEVEL = prev;
+      resetEnv();
+    }
+  });
 });

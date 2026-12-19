@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import {
   createDynamicDataSchema,
   createResortDataSchema,
@@ -16,81 +17,179 @@ import {
  * Register SkiLift routes.
  * Static path segments are registered before parametric ones so
  * `/by-riders` and `/static` are not captured by `:metadata`.
+ *
+ * Using `withTypeProvider<ZodTypeProvider>()` validates requests at runtime
+ * AND automatically generates OpenAPI documentation at `/docs`.
  */
 export async function skiLiftRoutes(fastify: FastifyInstance) {
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
   const service = fastify.skiLiftService;
 
   // --- Creates (static paths) ---
 
-  fastify.post("/api/skilifts/static", async (request, reply) => {
-    const data = createStaticDataSchema.parse(request.body);
-    const result = await service.createStaticData(data);
-    return reply.code(201).send(result);
-  });
+  app.post(
+    "/api/skilifts/static",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Create static ski lift data",
+        body: createStaticDataSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.createStaticData(request.body);
+      return reply.code(201).send(result);
+    }
+  );
 
-  fastify.post("/api/skilifts/dynamic", async (request, reply) => {
-    const data = createDynamicDataSchema.parse(request.body);
-    const result = await service.createDynamicData(data);
-    return reply.code(201).send(result);
-  });
+  app.post(
+    "/api/skilifts/dynamic",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Create daily dynamic ski lift data",
+        body: createDynamicDataSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.createDynamicData(request.body);
+      return reply.code(201).send(result);
+    }
+  );
 
-  fastify.post("/api/skilifts/resort", async (request, reply) => {
-    const data = createResortDataSchema.parse(request.body);
-    const result = await service.createResortData(data);
-    return reply.code(201).send(result);
-  });
+  app.post(
+    "/api/skilifts/resort",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Create daily resort-level data",
+        body: createResortDataSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.createResortData(request.body);
+      return reply.code(201).send(result);
+    }
+  );
 
   // --- List (before :lift) ---
 
-  fastify.get("/api/skilifts", async (request, reply) => {
-    const query = listQuerySchema.parse(request.query);
-    const result = await service.listSkiLifts(query);
-    return reply.send(result);
-  });
+  app.get(
+    "/api/skilifts",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "List all ski lift records (paginated)",
+        querystring: listQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.listSkiLifts(request.query);
+      return reply.send(result);
+    }
+  );
 
   // --- Lift-scoped static segments (before :lift/:metadata) ---
 
-  fastify.get("/api/skilifts/:lift/by-riders", async (request, reply) => {
-    const { lift } = liftParamsSchema.parse(request.params);
-    const query = queryByRidersSchema.parse(request.query);
-    const result = await service.queryByRiders(lift, query);
-    return reply.send(result);
-  });
+  app.get(
+    "/api/skilifts/:lift/by-riders",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Query lift records sorted by riders descending (GSI)",
+        params: liftParamsSchema,
+        querystring: queryByRidersSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.queryByRiders(request.params.lift, request.query);
+      return reply.send(result);
+    }
+  );
 
-  fastify.put("/api/skilifts/:lift/static", async (request, reply) => {
-    const { lift } = liftParamsSchema.parse(request.params);
-    const data = updateStaticDataSchema.parse(request.body);
-    const result = await service.updateStaticData(lift, data);
-    return reply.send(result);
-  });
+  app.put(
+    "/api/skilifts/:lift/static",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Update static ski lift data",
+        params: liftParamsSchema,
+        body: updateStaticDataSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.updateStaticData(request.params.lift, request.body);
+      return reply.send(result);
+    }
+  );
 
   // --- Lift collection ---
 
-  fastify.get("/api/skilifts/:lift", async (request, reply) => {
-    const { lift } = liftParamsSchema.parse(request.params);
-    const query = liftQuerySchema.parse(request.query);
-    const result = await service.queryLiftData(lift, query);
-    return reply.send(result);
-  });
+  app.get(
+    "/api/skilifts/:lift",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Get all records for a specific lift",
+        params: liftParamsSchema,
+        querystring: liftQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.queryLiftData(request.params.lift, request.query);
+      return reply.send(result);
+    }
+  );
 
   // --- Item-level (parametric metadata last) ---
 
-  fastify.get("/api/skilifts/:lift/:metadata", async (request, reply) => {
-    const { lift, metadata } = liftMetadataParamsSchema.parse(request.params);
-    const result = await service.getSkiLift(lift, metadata);
-    return reply.send(result);
-  });
+  app.get(
+    "/api/skilifts/:lift/:metadata",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Get a specific ski lift record by metadata key",
+        params: liftMetadataParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.getSkiLift(request.params.lift, request.params.metadata);
+      return reply.send(result);
+    }
+  );
 
-  fastify.put("/api/skilifts/:lift/:metadata", async (request, reply) => {
-    const { lift, metadata } = liftMetadataParamsSchema.parse(request.params);
-    const data = updateDynamicDataSchema.parse(request.body);
-    const result = await service.updateDynamicData(lift, metadata, data);
-    return reply.send(result);
-  });
+  app.put(
+    "/api/skilifts/:lift/:metadata",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Update dynamic ski lift data",
+        params: liftMetadataParamsSchema,
+        body: updateDynamicDataSchema,
+      },
+    },
+    async (request, reply) => {
+      const result = await service.updateDynamicData(
+        request.params.lift,
+        request.params.metadata,
+        request.body
+      );
+      return reply.send(result);
+    }
+  );
 
-  fastify.delete("/api/skilifts/:lift/:metadata", async (request, reply) => {
-    const { lift, metadata } = liftMetadataParamsSchema.parse(request.params);
-    await service.deleteSkiLift(lift, metadata);
-    return reply.code(204).send();
-  });
+  app.delete(
+    "/api/skilifts/:lift/:metadata",
+    {
+      schema: {
+        tags: ["skilifts"],
+        summary: "Delete a ski lift record",
+        params: liftMetadataParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      await service.deleteSkiLift(request.params.lift, request.params.metadata);
+      return reply.code(204).send();
+    }
+  );
 }

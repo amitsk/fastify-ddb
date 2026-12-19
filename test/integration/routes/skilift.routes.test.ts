@@ -147,6 +147,20 @@ describe("SkiLift Routes Integration Tests", () => {
 
       expect(response.statusCode).toBe(400);
     });
+
+    it("should return 409 on duplicate dynamic record", async () => {
+      mockDynamoDB
+        .on(PutCommand)
+        .rejects(createDynamoDBError("ConditionalCheckFailedException", "exists"));
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/skilifts/dynamic",
+        payload: validDynamicData,
+      });
+
+      expect(response.statusCode).toBe(409);
+    });
   });
 
   describe("POST /api/skilifts/resort", () => {
@@ -175,6 +189,20 @@ describe("SkiLift Routes Integration Tests", () => {
       });
 
       expect(response.statusCode).toBe(400);
+    });
+
+    it("should return 409 on duplicate resort record", async () => {
+      mockDynamoDB
+        .on(PutCommand)
+        .rejects(createDynamoDBError("ConditionalCheckFailedException", "exists"));
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/skilifts/resort",
+        payload: validResortData,
+      });
+
+      expect(response.statusCode).toBe(409);
     });
   });
 
@@ -263,6 +291,15 @@ describe("SkiLift Routes Integration Tests", () => {
       const response = await app.inject({
         method: "GET",
         url: "/api/skilifts?limit=0",
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it("should return 400 for malformed nextToken", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/skilifts?nextToken=not-a-valid-token",
       });
 
       expect(response.statusCode).toBe(400);
@@ -375,6 +412,22 @@ describe("SkiLift Routes Integration Tests", () => {
       expect(response.statusCode).toBe(400);
     });
 
+    it("should return 404 when item missing", async () => {
+      mockDynamoDB
+        .on(UpdateCommand)
+        .rejects(createDynamoDBError("ConditionalCheckFailedException", "missing"));
+
+      const response = await app.inject({
+        method: "PUT",
+        url: "/api/skilifts/Summit%20Express/01%2F15%2F24",
+        payload: {
+          LiftStatus: "Closed",
+        },
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
     it("should return 500 on database error", async () => {
       mockDynamoDB
         .on(UpdateCommand)
@@ -448,9 +501,26 @@ describe("SkiLift Routes Integration Tests", () => {
       expect(body.status).toBe("ready");
     });
 
-    it("should serve OpenAPI docs", async () => {
-      const response = await app.inject({ method: "GET", url: "/docs/" });
-      expect(response.statusCode).toBe(200);
+    it("should return 503 on /ready when DynamoDB is unreachable", async () => {
+      mockDynamoDB
+        .on(ScanCommand)
+        .rejects(createDynamoDBError("InternalServerError", "Unreachable"));
+      const response = await app.inject({ method: "GET", url: "/ready" });
+      expect(response.statusCode).toBe(503);
+      const body = JSON.parse(response.body);
+      expect(body.error.code).toBe("NOT_READY");
+    });
+
+    it("should serve OpenAPI docs and JSON schema from Zod routes", async () => {
+      const docsResponse = await app.inject({ method: "GET", url: "/docs/" });
+      expect(docsResponse.statusCode).toBe(200);
+
+      const jsonResponse = await app.inject({ method: "GET", url: "/docs/json" });
+      expect(jsonResponse.statusCode).toBe(200);
+      const spec = JSON.parse(jsonResponse.body) as {
+        paths: Record<string, { post?: { requestBody?: unknown } }>;
+      };
+      expect(spec.paths["/api/skilifts/static"]?.post?.requestBody).toBeDefined();
     });
   });
 

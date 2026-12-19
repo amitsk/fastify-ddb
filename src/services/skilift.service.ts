@@ -1,5 +1,4 @@
-import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import { SkiLiftRepository } from "../repositories/skilift.repository.js";
+import type { SkiLiftRepository } from "../repositories/skilift.repository.js";
 import type {
   CreateDynamicDataInput,
   CreateResortDataInput,
@@ -23,11 +22,7 @@ import { NotFoundError, ValidationError } from "../utils/error-handler.js";
  * Domain service for SkiLift CRUD operations.
  */
 export class SkiLiftService {
-  private readonly repo: SkiLiftRepository;
-
-  constructor(dynamodb: DynamoDBDocumentClient, repo?: SkiLiftRepository) {
-    this.repo = repo ?? new SkiLiftRepository(dynamodb);
-  }
+  constructor(private readonly repo: SkiLiftRepository) {}
 
   async createStaticData(data: CreateStaticDataInput): Promise<SkiLiftStaticData> {
     const item: SkiLiftStaticData = {
@@ -77,11 +72,8 @@ export class SkiLiftService {
 
   async queryLiftData(
     lift: string,
-    query: LiftQueryInput | number = 20
+    query: LiftQueryInput = { limit: 20 }
   ): Promise<PaginatedResponse<SkiLiftRecord>> {
-    if (typeof query === "number") {
-      return this.repo.queryByLift(lift, query);
-    }
     return this.repo.queryByLift(lift, query.limit ?? 20, query.nextToken);
   }
 

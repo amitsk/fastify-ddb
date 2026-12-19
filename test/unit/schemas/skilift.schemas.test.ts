@@ -52,6 +52,18 @@ describe("SkiLift Schemas", () => {
       expect(result.success).toBe(false);
     });
 
+    it("should reject out-of-range LiftTime", () => {
+      expect(
+        createStaticDataSchema.safeParse({ ...validStaticData, LiftTime: "99:99" }).success
+      ).toBe(false);
+      expect(
+        createStaticDataSchema.safeParse({ ...validStaticData, LiftTime: "24:00" }).success
+      ).toBe(false);
+      expect(
+        createStaticDataSchema.safeParse({ ...validStaticData, LiftTime: "12:60" }).success
+      ).toBe(false);
+    });
+
     it("should reject missing required fields", () => {
       const result = createStaticDataSchema.safeParse({
         Lift: "Test Lift",
@@ -113,6 +125,18 @@ describe("SkiLift Schemas", () => {
         Metadata: "",
       });
       expect(result.success).toBe(false);
+    });
+
+    it("should reject invalid calendar dates in metadata", () => {
+      expect(
+        createDynamicDataSchema.safeParse({ ...validDynamicData, Metadata: "99/99/99" }).success
+      ).toBe(false);
+      expect(
+        createDynamicDataSchema.safeParse({ ...validDynamicData, Metadata: "02/30/24" }).success
+      ).toBe(false);
+      expect(
+        createDynamicDataSchema.safeParse({ ...validDynamicData, Metadata: "02/29/24" }).success
+      ).toBe(true);
     });
 
     it("should reject negative riders", () => {
@@ -233,6 +257,18 @@ describe("SkiLift Schemas", () => {
       expect(result.success).toBe(false);
     });
 
+    it("should reject non-positive or decimal OpenLifts entries", () => {
+      expect(createResortDataSchema.safeParse({ ...validResortData, OpenLifts: [0] }).success).toBe(
+        false
+      );
+      expect(
+        createResortDataSchema.safeParse({ ...validResortData, OpenLifts: [-1] }).success
+      ).toBe(false);
+      expect(
+        createResortDataSchema.safeParse({ ...validResortData, OpenLifts: [1.5] }).success
+      ).toBe(false);
+    });
+
     it("should accept zero open lifts", () => {
       const result = createResortDataSchema.safeParse({
         ...validResortData,
@@ -345,6 +381,15 @@ describe("SkiLift Schemas", () => {
         limit: 20,
       });
       expect(result.success).toBe(true);
+    });
+
+    it("should reject minRiders greater than maxRiders", () => {
+      const result = queryByRidersSchema.safeParse({
+        minRiders: 500,
+        maxRiders: 100,
+        limit: 20,
+      });
+      expect(result.success).toBe(false);
     });
   });
 });
